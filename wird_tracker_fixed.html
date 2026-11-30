@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ورد اليوم 🌿</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#20342e;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,sans-serif}
+header{background:#006b57;color:#fff;padding:25px 16px;text-align:center}h1{margin:0 0 8px;font-size:26px}header p{margin:0}
+main{max-width:760px;margin:auto;padding:14px}.card{background:white;border-radius:18px;padding:17px;margin:12px 0;box-shadow:0 3px 14px #00000008}
+h2{font-size:19px;color:#006b57;margin:0 0 13px}
+input,button{font:inherit}input[type=date],input[type=month],input[type=number]{padding:10px;border:1px solid #d9e1dc;border-radius:10px;max-width:100%}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.task{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #e2e8e4;border-radius:14px;padding:13px;margin:9px 0}
+.taskname{font-weight:700}.sub{font-size:13px;color:#697670;margin-top:4px}
+.done{display:block;border:2px solid #006b57;background:#f0f4f2;color:#006b57;border-radius:12px;padding:13px 16px;font-weight:800;min-width:116px;cursor:pointer;font-size:15px;white-space:nowrap}
+.done.on{background:#006b57;color:#fff;border-color:#006b57}.done:active{transform:scale(.98)}
+button.action{border:0;border-radius:11px;background:#006b57;color:white;padding:11px 15px;cursor:pointer}
+button.secondary{background:#edf4f1;color:#006b57}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.stat{background:#f1f7f4;border-radius:14px;text-align:center;padding:12px}.stat b{display:block;color:#006b57;font-size:22px}.stat span{font-size:12px;color:#64736c}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:center;padding:9px 5px;border-bottom:1px solid #e8ece9}th{color:#006b57}
+.progress{height:11px;background:#e7ece9;border-radius:99px;overflow:hidden;margin:9px 0}.progress>div{height:100%;background:#006b57}
+.note{color:#697670;font-size:13px;line-height:1.7}.pages{display:flex;align-items:center;gap:8px}.pages input{width:75px}
+</style>
+</head>
+<body>
+<header><h1>🌿 ورد اليوم</h1><p>متابعة يومية • إحصاء أسبوعي وشهري</p></header>
+<main>
+<div class="card">
+<h2>تسجيل إنجاز اليوم</h2>
+<div class="row"><label>التاريخ <input type="date" id="date"></label><button class="action secondary" id="today">اليوم</button></div>
+<div id="tasks"></div>
+<div class="task"><div><div class="taskname">📖 مراجعة القرآن</div><div class="sub">سجّلي صفحات المراجعة اليوم</div></div><div class="pages"><input type="number" id="pages" min="0" value="0"><span>صفحة</span></div></div>
+<button class="action" id="save" style="width:100%;margin-top:8px">حفظ إنجازات اليوم</button>
+<p class="note">اضغطي زر «لم أنجز» أمام الورد عند إتمامه، وسيتحول إلى «✓ تم الإنجاز». بياناتك محفوظة في هذا المتصفح.</p>
+</div>
+<div class="card"><h2>ملخص سريع</h2><div id="quick"></div></div>
+<div class="card"><h2>إحصاء أسبوعي</h2><div class="row"><label>اختيار أسبوع من تاريخ <input type="date" id="weekDate"></label></div><div id="week"></div></div>
+<div class="card"><h2>إحصاء شهري</h2><div class="row"><label>الشهر <input type="month" id="month"></label></div><div id="monthStats"></div></div>
+<div class="card"><h2>نسخة احتياطية</h2><div class="row"><button class="action" id="export">تصدير السجل</button><button class="action secondary" id="importBtn">استيراد سجل</button><input type="file" id="file" accept=".json" hidden></div><p class="note">احتفظي بنسخة احتياطية دوريًا، خصوصًا قبل تغيير الجهاز أو مسح بيانات المتصفح.</p></div>
+</main>
+<script>
+const items=[
+{id:'ist',label:'الاستغفار',goal:'100 مرة'},
+{id:'tahlil',label:'لا إله إلا الله',goal:'100 مرة'},
+{id:'salawat',label:'صلوات المحبين من مجالس النور',goal:'قراءة'},
+{id:'allah',label:'ذكر لفظ الجلالة «الله»',goal:'30 دقيقة'},
+{id:'tahajjud',label:'التهجد',goal:'30 دقيقة'}
+];
+const KEY='wird_tracker_compat_v2';let store={};
+try{store=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){store={}}
+const $=id=>document.getElementById(id);
+function isoDate(dt){return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`}
+const today=isoDate(new Date());$('date').value=today;$('weekDate').value=today;$('month').value=today.slice(0,7);
+function saveStore(){localStorage.setItem(KEY,JSON.stringify(store))}
+function rec(d){return store[d]||(store[d]={})}
+function renderTasks(){
+ const d=$('date').value,r=rec(d);
+ $('tasks').innerHTML=items.map(it=>`<div class="task"><div><div class="taskname">${it.label}</div><div class="sub">الهدف: ${it.goal}</div></div><button class="done ${r[it.id]?'on':''}" data-item="${it.id}">${r[it.id]?'✓ تم الإنجاز':'لم أنجز'}</button></div>`).join('');
+ document.querySelectorAll('.done').forEach(btn=>btn.addEventListener('click',()=>{let rr=rec($('date').value);rr[btn.dataset.item]=!rr[btn.dataset.item];saveStore();renderTasks();renderStats()}));
+ $('pages').value=r.pages||0;
+}
+function dateObj(s){return new Date(s+'T12:00:00')}
+function weekList(s){let d=dateObj(s),offset=(d.getDay()+6)%7;d.setDate(d.getDate()-offset);let arr=[];for(let i=0;i<7;i++){let x=new Date(d);x.setDate(d.getDate()+i);arr.push(isoDate(x))}return arr}
+function monthList(m){let [y,mo]=m.split('-').map(Number),n=new Date(y,mo,0).getDate();return Array.from({length:n},(_,i)=>`${y}-${String(mo).padStart(2,'0')}-${String(i+1).padStart(2,'0')}`)}
+function doneCount(ds,id){return ds.reduce((n,d)=>n+(store[d]?.[id]?1:0),0)}
+function pageSum(ds){return ds.reduce((n,d)=>n+(Number(store[d]?.pages)||0),0)}
+function mins(ds,id){return doneCount(ds,id)*30}
+function table(ds,period){
+ let rows=items.map(it=>`<tr><td>${it.label}</td><td>${doneCount(ds,it.id)} / ${ds.length} يوم</td><td>${Math.round(doneCount(ds,it.id)/ds.length*100)}%</td></tr>`).join('');
+ let p=pageSum(ds);rows+=`<tr><td>مراجعة القرآن</td><td>${p} صفحة</td><td>${period==='week'?`${p}/10 صفحة`:p+' صفحة'}</td></tr>`;
+ return `<table><tr><th>الورد</th><th>الإنجاز</th><th>النسبة/الهدف</th></tr>${rows}</table>`;
+}
+function renderStats(){
+ let day=rec($('date').value),completed=items.filter(it=>day[it.id]).length;
+ $('quick').innerHTML=`<div class="stats"><div class="stat"><b>${completed} / 5</b><span>أوراد مكتملة اليوم</span></div><div class="stat"><b>${Math.round(completed/5*100)}%</b><span>إنجاز اليوم</span></div><div class="stat"><b>${pageSum(weekList($('weekDate').value))}/10</b><span>صفحات القرآن هذا الأسبوع</span></div><div class="stat"><b>${pageSum(monthList($('month').value))}</b><span>صفحات المراجعة هذا الشهر</span></div></div>`;
+ let wd=weekList($('weekDate').value),wp=pageSum(wd);
+ $('week').innerHTML=table(wd,'week')+`<p>ذكر لفظ الجلالة: ${mins(wd,'allah')} دقيقة · التهجد: ${mins(wd,'tahajjud')} دقيقة</p><div class="progress"><div style="width:${Math.min(wp/10*100,100)}%"></div></div><p class="note">تقدم مراجعة القرآن: ${wp} من 10 صفحات أسبوعيًا</p>`;
+ let md=monthList($('month').value),mp=pageSum(md);
+ $('monthStats').innerHTML=table(md,'month')+`<p>ذكر لفظ الجلالة: ${mins(md,'allah')} دقيقة (${(mins(md,'allah')/60).toFixed(1)} ساعة) · التهجد: ${mins(md,'tahajjud')} دقيقة (${(mins(md,'tahajjud')/60).toFixed(1)} ساعة)</p>`;
+}
+$('date').addEventListener('change',renderTasks);$('weekDate').addEventListener('change',renderStats);$('month').addEventListener('change',renderStats);
+$('pages').addEventListener('change',()=>{rec($('date').value).pages=Math.max(0,Number($('pages').value)||0);saveStore();renderStats()});
+$('save').onclick=()=>{rec($('date').value).pages=Number($('pages').value)||0;saveStore();renderStats();alert('تم حفظ سجل اليوم 🌿')};
+$('today').onclick=()=>{$('date').value=today;renderTasks()};
+$('export').onclick=()=>{let blob=new Blob([JSON.stringify(store,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='wird-backup.json';a.click()};
+$('importBtn').onclick=()=>$('file').click();
+$('file').onchange=e=>{let f=e.target.files[0];if(!f)return;let reader=new FileReader();reader.onload=()=>{try{store=JSON.parse(reader.result);saveStore();renderTasks();renderStats();alert('تم استيراد السجل')}catch{alert('ملف غير صالح')}};reader.readAsText(f)};
+renderTasks();renderStats();
+</script></body></html>
