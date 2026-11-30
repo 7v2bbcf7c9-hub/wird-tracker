@@ -39,6 +39,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:center
 <div class="card"><h2>إحصاء أسبوعي</h2><div class="row"><label>اختيار أسبوع من تاريخ <input type="date" id="weekDate"></label></div><div id="week"></div></div>
 <div class="card"><h2>إحصاء شهري</h2><div class="row"><label>الشهر <input type="month" id="month"></label></div><div id="monthStats"></div></div>
 <div class="card"><h2>نسخة احتياطية</h2><div class="row"><button class="action" id="export">تصدير السجل</button><button class="action secondary" id="importBtn">استيراد سجل</button><input type="file" id="file" accept=".json" hidden></div><p class="note">احتفظي بنسخة احتياطية دوريًا، خصوصًا قبل تغيير الجهاز أو مسح بيانات المتصفح.</p></div>
+
+<div class="card"><h2>📊 تقرير Excel حسب الأيام</h2>
+<div class="row"><label>من تاريخ <input type="date" id="reportFrom"></label><label>إلى تاريخ <input type="date" id="reportTo"></label></div>
+<button class="action" id="excelReport" style="width:100%;margin-top:10px">تصدير تقرير Excel</button>
+<p class="note">سيُصدّر جدولًا لكل يوم: حالة الأوراد الخمسة، صفحات القرآن، عدد الأوراد المكتملة، ونسبة الإنجاز. الملف بصيغة CSV المتوافقة مع Excel.</p></div>
 </main>
 <script>
 const items=[
@@ -52,7 +57,7 @@ const KEY='wird_tracker_compat_v2';let store={};
 try{store=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){store={}}
 const $=id=>document.getElementById(id);
 function isoDate(dt){return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`}
-const today=isoDate(new Date());$('date').value=today;$('weekDate').value=today;$('month').value=today.slice(0,7);
+const today=isoDate(new Date());$('date').value=today;$('weekDate').value=today;$('month').value=today.slice(0,7);$('reportFrom').value=today;$('reportTo').value=today;
 function saveStore(){localStorage.setItem(KEY,JSON.stringify(store))}
 function rec(d){return store[d]||(store[d]={})}
 function renderTasks(){
@@ -87,5 +92,29 @@ $('today').onclick=()=>{$('date').value=today;renderTasks()};
 $('export').onclick=()=>{let blob=new Blob([JSON.stringify(store,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='wird-backup.json';a.click()};
 $('importBtn').onclick=()=>$('file').click();
 $('file').onchange=e=>{let f=e.target.files[0];if(!f)return;let reader=new FileReader();reader.onload=()=>{try{store=JSON.parse(reader.result);saveStore();renderTasks();renderStats();alert('تم استيراد السجل')}catch{alert('ملف غير صالح')}};reader.readAsText(f)};
+
+function excelReport(){
+ const from=$('reportFrom').value,to=$('reportTo').value;
+ if(!from||!to){alert('اختاري تاريخ البداية والنهاية');return}
+ if(from>to){alert('تاريخ البداية يجب أن يكون قبل تاريخ النهاية');return}
+ const labels=[...items.map(it=>it.label),'مراجعة القرآن (صفحات)','عدد الأوراد المكتملة','نسبة الإنجاز'];
+ const headers=['التاريخ',...labels];
+ const rows=[headers];
+ let cur=dateObj(from),end=dateObj(to);
+ while(cur<=end){
+  const d=isoDate(cur),r=store[d],recorded=!!r;
+  const statuses=items.map(it=>recorded?(r[it.id]?'تم':'لم يتم'):'لم يسجل');
+  const done=recorded?items.filter(it=>r[it.id]).length:0;
+  const pages=recorded?(Number(r.pages)||0):'لم يسجل';
+  const pct=recorded?Math.round(done/items.length*100)+'%':'لم يسجل';
+  rows.push([d,...statuses,pages,recorded?`${done} من ${items.length}`:'لم يسجل',pct]);
+  cur.setDate(cur.getDate()+1);
+ }
+ const csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`تقرير-ورد-اليوم-${from}-الى-${to}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$('excelReport').onclick=excelReport;
+
 renderTasks();renderStats();
 </script></body></html>
