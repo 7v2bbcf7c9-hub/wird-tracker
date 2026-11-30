@@ -43,15 +43,15 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:center
 <div class="card"><h2>📊 تقرير Excel حسب الأيام</h2>
 <div class="row"><label>من تاريخ <input type="date" id="reportFrom"></label><label>إلى تاريخ <input type="date" id="reportTo"></label></div>
 <button class="action" id="excelReport" style="width:100%;margin-top:10px">تصدير تقرير Excel</button>
-<p class="note">سيُصدّر جدولًا لكل يوم: حالة الأوراد الخمسة، صفحات القرآن، عدد الأوراد المكتملة، ونسبة الإنجاز. الملف بصيغة CSV المتوافقة مع Excel.</p></div>
+<p class="note">سيُصدّر جدولًا لكل يوم: حالة الأوراد، دقائق الذكر والتهجد، صفحات القرآن، عدد الأوراد المكتملة، ونسبة الإنجاز. الملف بصيغة CSV المتوافقة مع Excel.</p></div>
 </main>
 <script>
 const items=[
 {id:'ist',label:'الاستغفار',goal:'100 مرة'},
 {id:'tahlil',label:'لا إله إلا الله',goal:'100 مرة'},
 {id:'salawat',label:'صلوات المحبين من مجالس النور',goal:'قراءة'},
-{id:'allah',label:'ذكر لفظ الجلالة «الله»',goal:'30 دقيقة'},
-{id:'tahajjud',label:'التهجد',goal:'30 دقيقة'}
+{id:'allah',label:'ذكر لفظ الجلالة «الله»',goal:'تسجيل بالدقائق',minutes:true},
+{id:'tahajjud',label:'التهجد',goal:'تسجيل بالدقائق',minutes:true}
 ];
 const KEY='wird_tracker_compat_v2';let store={};
 try{store=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){store={}}
@@ -62,23 +62,24 @@ function saveStore(){localStorage.setItem(KEY,JSON.stringify(store))}
 function rec(d){return store[d]||(store[d]={})}
 function renderTasks(){
  const d=$('date').value,r=rec(d);
- $('tasks').innerHTML=items.map(it=>`<div class="task"><div><div class="taskname">${it.label}</div><div class="sub">الهدف: ${it.goal}</div></div><button class="done ${r[it.id]?'on':''}" data-item="${it.id}">${r[it.id]?'✓ تم الإنجاز':'لم أنجز'}</button></div>`).join('');
+ $('tasks').innerHTML=items.map(it=>it.minutes?`<div class="task"><div><div class="taskname">${it.label}</div><div class="sub">سجّلي المدة التي قضيتها</div></div><label><input type="number" min="0" step="1" value="${Number(r[it.id])||0}" data-minutes="${it.id}" style="width:85px"> دقيقة</label></div>`:`<div class="task"><div><div class="taskname">${it.label}</div><div class="sub">الهدف: ${it.goal}</div></div><button class="done ${r[it.id]?'on':''}" data-item="${it.id}">${r[it.id]?'✓ تم الإنجاز':'لم أنجز'}</button></div>`).join('');
  document.querySelectorAll('.done').forEach(btn=>btn.addEventListener('click',()=>{let rr=rec($('date').value);rr[btn.dataset.item]=!rr[btn.dataset.item];saveStore();renderTasks();renderStats()}));
+ document.querySelectorAll('[data-minutes]').forEach(inp=>inp.addEventListener('change',()=>{let rr=rec($('date').value);rr[inp.dataset.minutes]=Math.max(0,Number(inp.value)||0);saveStore();renderStats()}));
  $('pages').value=r.pages||0;
 }
 function dateObj(s){return new Date(s+'T12:00:00')}
 function weekList(s){let d=dateObj(s),offset=(d.getDay()+6)%7;d.setDate(d.getDate()-offset);let arr=[];for(let i=0;i<7;i++){let x=new Date(d);x.setDate(d.getDate()+i);arr.push(isoDate(x))}return arr}
 function monthList(m){let [y,mo]=m.split('-').map(Number),n=new Date(y,mo,0).getDate();return Array.from({length:n},(_,i)=>`${y}-${String(mo).padStart(2,'0')}-${String(i+1).padStart(2,'0')}`)}
 function doneCount(ds,id){return ds.reduce((n,d)=>n+(store[d]?.[id]?1:0),0)}
+function mins(ds,id){return ds.reduce((n,d)=>n+(Number(store[d]?.[id])||0),0)}
 function pageSum(ds){return ds.reduce((n,d)=>n+(Number(store[d]?.pages)||0),0)}
-function mins(ds,id){return doneCount(ds,id)*30}
 function table(ds,period){
  let rows=items.map(it=>`<tr><td>${it.label}</td><td>${doneCount(ds,it.id)} / ${ds.length} يوم</td><td>${Math.round(doneCount(ds,it.id)/ds.length*100)}%</td></tr>`).join('');
  let p=pageSum(ds);rows+=`<tr><td>مراجعة القرآن</td><td>${p} صفحة</td><td>${period==='week'?`${p}/10 صفحة`:p+' صفحة'}</td></tr>`;
  return `<table><tr><th>الورد</th><th>الإنجاز</th><th>النسبة/الهدف</th></tr>${rows}</table>`;
 }
 function renderStats(){
- let day=rec($('date').value),completed=items.filter(it=>day[it.id]).length;
+ let day=rec($('date').value),completed=items.filter(it=>it.minutes?(Number(day[it.id])>0):day[it.id]).length;
  $('quick').innerHTML=`<div class="stats"><div class="stat"><b>${completed} / 5</b><span>أوراد مكتملة اليوم</span></div><div class="stat"><b>${Math.round(completed/5*100)}%</b><span>إنجاز اليوم</span></div><div class="stat"><b>${pageSum(weekList($('weekDate').value))}/10</b><span>صفحات القرآن هذا الأسبوع</span></div><div class="stat"><b>${pageSum(monthList($('month').value))}</b><span>صفحات المراجعة هذا الشهر</span></div></div>`;
  let wd=weekList($('weekDate').value),wp=pageSum(wd);
  $('week').innerHTML=table(wd,'week')+`<p>ذكر لفظ الجلالة: ${mins(wd,'allah')} دقيقة · التهجد: ${mins(wd,'tahajjud')} دقيقة</p><div class="progress"><div style="width:${Math.min(wp/10*100,100)}%"></div></div><p class="note">تقدم مراجعة القرآن: ${wp} من 10 صفحات أسبوعيًا</p>`;
@@ -97,14 +98,14 @@ function excelReport(){
  const from=$('reportFrom').value,to=$('reportTo').value;
  if(!from||!to){alert('اختاري تاريخ البداية والنهاية');return}
  if(from>to){alert('تاريخ البداية يجب أن يكون قبل تاريخ النهاية');return}
- const labels=[...items.map(it=>it.label),'مراجعة القرآن (صفحات)','عدد الأوراد المكتملة','نسبة الإنجاز'];
+ const labels=[...items.map(it=>it.minutes?it.label+' (دقائق)':it.label),'مراجعة القرآن (صفحات)','عدد الأوراد المكتملة','نسبة الإنجاز'];
  const headers=['التاريخ',...labels];
  const rows=[headers];
  let cur=dateObj(from),end=dateObj(to);
  while(cur<=end){
   const d=isoDate(cur),r=store[d],recorded=!!r;
-  const statuses=items.map(it=>recorded?(r[it.id]?'تم':'لم يتم'):'لم يسجل');
-  const done=recorded?items.filter(it=>r[it.id]).length:0;
+  const statuses=items.map(it=>recorded?(it.minutes?(Number(r[it.id])||0): (r[it.id]?'تم':'لم يتم')):'لم يسجل');
+  const done=recorded?items.filter(it=>it.minutes?(Number(r[it.id])>0):r[it.id]).length:0;
   const pages=recorded?(Number(r.pages)||0):'لم يسجل';
   const pct=recorded?Math.round(done/items.length*100)+'%':'لم يسجل';
   rows.push([d,...statuses,pages,recorded?`${done} من ${items.length}`:'لم يسجل',pct]);
