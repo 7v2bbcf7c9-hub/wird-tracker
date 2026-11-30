@@ -73,18 +73,26 @@ function monthList(m){let [y,mo]=m.split('-').map(Number),n=new Date(y,mo,0).get
 function doneCount(ds,id){return ds.reduce((n,d)=>n+(store[d]?.[id]?1:0),0)}
 function mins(ds,id){return ds.reduce((n,d)=>n+(Number(store[d]?.[id])||0),0)}
 function pageSum(ds){return ds.reduce((n,d)=>n+(Number(store[d]?.pages)||0),0)}
+function recordedDays(ds){return ds.filter(d=>{const r=store[d];return r&& (items.some(it=>it.minutes?(Number(r[it.id])>0):!!r[it.id]) || Number(r.pages)>0)})}
 function table(ds,period){
- let rows=items.map(it=>`<tr><td>${it.label}</td><td>${doneCount(ds,it.id)} / ${ds.length} يوم</td><td>${Math.round(doneCount(ds,it.id)/ds.length*100)}%</td></tr>`).join('');
+ const active=recordedDays(ds),den=active.length;
+ let rows=items.map(it=>{
+  if(it.minutes){const total=mins(ds,it.id),activeM=active.filter(d=>Number(store[d]?.[it.id])>0).length,avg=activeM?Math.round(total/activeM):0;
+   return `<tr><td>${it.label}</td><td>${total} دقيقة</td><td>${activeM} يوم · متوسط ${avg} دقيقة/يوم</td></tr>`;
+  }
+  const n=doneCount(ds,it.id),pct=den?Math.round(n/den*100):0;
+  return `<tr><td>${it.label}</td><td>${n} من ${den} يوم مسجّل</td><td>${den?pct+'%':'—'}</td></tr>`;
+ }).join('');
  let p=pageSum(ds);rows+=`<tr><td>مراجعة القرآن</td><td>${p} صفحة</td><td>${period==='week'?`${p}/10 صفحة`:p+' صفحة'}</td></tr>`;
- return `<table><tr><th>الورد</th><th>الإنجاز</th><th>النسبة/الهدف</th></tr>${rows}</table>`;
+ return `<p class="note">الأيام المسجّلة في الفترة: ${den} من ${ds.length} يوم (الأيام المستقبلية وغير المسجّلة لا تدخل في النسب)</p><table><tr><th>الورد</th><th>الإنجاز</th><th>النسبة/التفصيل</th></tr>${rows}</table>`;
 }
 function renderStats(){
  let day=rec($('date').value),completed=items.filter(it=>it.minutes?(Number(day[it.id])>0):day[it.id]).length;
  $('quick').innerHTML=`<div class="stats"><div class="stat"><b>${completed} / 5</b><span>أوراد مكتملة اليوم</span></div><div class="stat"><b>${Math.round(completed/5*100)}%</b><span>إنجاز اليوم</span></div><div class="stat"><b>${pageSum(weekList($('weekDate').value))}/10</b><span>صفحات القرآن هذا الأسبوع</span></div><div class="stat"><b>${pageSum(monthList($('month').value))}</b><span>صفحات المراجعة هذا الشهر</span></div></div>`;
  let wd=weekList($('weekDate').value),wp=pageSum(wd);
- $('week').innerHTML=table(wd,'week')+`<p>ذكر لفظ الجلالة: ${mins(wd,'allah')} دقيقة · التهجد: ${mins(wd,'tahajjud')} دقيقة</p><div class="progress"><div style="width:${Math.min(wp/10*100,100)}%"></div></div><p class="note">تقدم مراجعة القرآن: ${wp} من 10 صفحات أسبوعيًا</p>`;
+ $('week').innerHTML=table(wd,'week')+`<div class="progress"><div style="width:${Math.min(wp/10*100,100)}%"></div></div><p class="note">تقدم مراجعة القرآن: ${wp} من 10 صفحات أسبوعيًا</p>`;
  let md=monthList($('month').value),mp=pageSum(md);
- $('monthStats').innerHTML=table(md,'month')+`<p>ذكر لفظ الجلالة: ${mins(md,'allah')} دقيقة (${(mins(md,'allah')/60).toFixed(1)} ساعة) · التهجد: ${mins(md,'tahajjud')} دقيقة (${(mins(md,'tahajjud')/60).toFixed(1)} ساعة)</p>`;
+ $('monthStats').innerHTML=table(md,'month')+`<p>مجموع صفحات المراجعة هذا الشهر: ${mp} صفحة</p>`;
 }
 $('date').addEventListener('change',renderTasks);$('weekDate').addEventListener('change',renderStats);$('month').addEventListener('change',renderStats);
 $('pages').addEventListener('change',()=>{rec($('date').value).pages=Math.max(0,Number($('pages').value)||0);saveStore();renderStats()});
